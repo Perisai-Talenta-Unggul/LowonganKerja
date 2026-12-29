@@ -151,6 +151,15 @@ main.wrap{padding-top:28px;padding-bottom:40px}
 .klien{grid-template-columns:repeat(4,minmax(0,1fr))!important}
 footer .klien{max-width:620px!important}
 @media (max-width:600px){.klien{grid-template-columns:repeat(2,minmax(0,1fr))!important}}
+/* pop up peringatan sebelum daftar */
+dialog{width:min(420px,calc(100% - 32px));max-height:90vh;overflow:auto;border:0;border-top:5px solid var(--red);border-radius:16px;padding:20px;background:#fff;color:var(--fg)}
+dialog[open]{display:grid;gap:14px}
+dialog::backdrop{background:rgba(10,30,18,.6)}
+dialog h2{font-size:1.1rem}
+dialog ul{margin:0;padding-left:18px;display:grid;gap:8px}
+dialog .pic{background:var(--warn);color:var(--warnfg);border-radius:10px;padding:12px 14px}
+dialog .pic p{margin:0}
+dialog .btn,dialog button{text-align:center}
 </style>
 </head>
 <body>
@@ -190,6 +199,21 @@ footer .klien{max-width:620px!important}
   <p>Lowongan Tenaga Kerja Panen Harian belum dibuka. Pantau terus halaman ini.</p>
 </section>
 </main>
+<dialog id="popup" aria-labelledby="popjudul">
+  <h2 id="popjudul">Perhatian sebelum mendaftar</h2>
+  <ul>
+    <li><b>Pendaftaran GRATIS.</b> Tidak ada pungutan biaya apa pun. Hati-hati terhadap pihak yang meminta uang.</li>
+    <li><b>Data kamu aman.</b> Data hanya digunakan untuk proses rekrutmen dan tidak disalahgunakan.</li>
+  </ul>
+  <div class="pic">
+    <p>Saat mengisi formulir, pastikan:</p>
+    <p>Rekrutmen: <b>Rekrutmen Perisai</b></p>
+    <p>PIC: <b>Ibni Fikri Lumaela</b></p>
+  </div>
+  <a class="btn main" id="lanjut" target="_blank" rel="noopener">Saya mengerti, lanjut daftar</a>
+  <button type="button" id="batal">Kembali</button>
+</dialog>
+
 <footer><div class="wrap">
   <p class="judul">Klien kami</p>
   <div class="klien">
@@ -320,6 +344,7 @@ async function pickOutlet(o){
   const block=(t,x)=>{const d=el("div");d.append(el("h3",t),el("p",x,"pre"));return d};
   const gmaps=el("a","Lihat rute di Google Maps","btn"); gmaps.href="https://www.google.com/maps/dir/?api=1&destination="+o.pos.join(",")+(me?"&origin="+me.join(",")+"&travelmode=two-wheeler":""); gmaps.target="_blank"; gmaps.rel="noopener";
   const daftar=el("a","Daftar sekarang","btn main"); daftar.href=LINK_DAFTAR; daftar.target="_blank"; daftar.rel="noopener";
+  daftar.onclick=e=>{ e.preventDefault(); $("lanjut").href=daftar.href; $("popup").showModal(); };
   const row=el("div","","row"); row.append(daftar,gmaps);
   $("info").replaceChildren(
     el("h2","3. "+o.name),
@@ -336,6 +361,8 @@ $("near").hidden=!!(window.google&&google.script)||!navigator.geolocation;
 $("near").onclick=()=>navigator.geolocation.getCurrentPosition(
   p=>{ if(!map) return; setMe([p.coords.latitude,p.coords.longitude]); map.setView(me,13); },
   ()=>{ $("near").textContent="Lokasi ditolak, ketuk peta saja"; });
+$("batal").onclick=()=>$("popup").close();
+$("lanjut").addEventListener("click",()=>setTimeout(()=>$("popup").close(),0));
 [...$("jobs").children].forEach(b=>b.onclick=()=>{press($("jobs"),b);$("kurir").hidden=b.dataset.job!=="kurir";$("cabe").hidden=b.dataset.job!=="cabe"});
 </script>
 </body>
