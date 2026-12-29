@@ -161,7 +161,7 @@ footer a{color:var(--green);font-weight:600}
   </section>
   <section id="mapbox" hidden>
     <h2>2. Pilih gerai terdekat</h2>
-    <p><b> Cari gerai terdekat:</b>Klik peta di lokasi rumahmu, daftar gerai akan di rekomendasikan dari yang paling dekat. Geser atau perbesar peta kalau perlu. Untuk cek rute, pilih gerai lalu tekan "Lihat rute di Google Maps".</p>
+    <p><b> Cari gerai terdekat:</b>Klik peta di lokasi rumahmu, daftar gerai diurutkan dari yang paling dekat lewat jalan dan rutenya muncul di peta. Geser atau perbesar peta kalau perlu. Untuk cek rute, pilih gerai lalu tekan "Lihat rute di Google Maps".</p>
     <div class="row"><button id="near" type="button" hidden>'Klik' Sesuaikan dengan lokasi saya saat ini</button></div>
     <p class="warn" id="nearinfo" hidden></p>
     <div id="map"></div>
@@ -221,15 +221,43 @@ geraiData.catch(()=>{});
 
 let map, layer, shown=[], me=null, meDot=null, area="";
 
-function setMe(pos){
-  me=pos;
+// Jarak lewat jalan dan garis rute dari server OSRM (data OpenStreetMap).
+const OSRM = "https://router.project-osrm.org";
+let road=new Map(), line=null, seq=0;
+const titik = p => p[1]+","+p[0];
+async function osrm(path){
+  const c=new AbortController(), t=setTimeout(()=>c.abort(),8000);
+  try{ const j=await (await fetch(OSRM+path,{signal:c.signal})).json(); if(j.code!=="Ok") throw new Error(j.code); return j; }
+  finally{ clearTimeout(t); }
+}
+function clearRoute(){ seq++; if(line){ line.remove(); line=null; } }
+async function drawRoute(o){
+  clearRoute(); const n=seq;
+  try{
+    const r=(await osrm(`/route/v1/driving/${titik(me)};${titik(o.pos)}?overview=full&geometries=geojson`)).routes[0];
+    if(n!==seq) return;
+    line=L.polyline(r.geometry.coordinates.map(c=>[c[1],c[0]]),{color:"#1a73e8",weight:5,opacity:.85}).addTo(map);
+    map.fitBounds([me,o.pos,...r.geometry.coordinates.map(c=>[c[1],c[0]])],{padding:[30,30]});
+    $("nearinfo").hidden=false;
+    $("nearinfo").textContent=`Rute ke ${o.name}: sekitar ${(r.distance/1000).toFixed(1)} km lewat jalan.`;
+  }catch(e){ if(n===seq){ $("nearinfo").hidden=false; $("nearinfo").textContent="Rute belum bisa ditampilkan. Tekan \"Lihat rute di Google Maps\" setelah memilih gerai."; } }
+}
+async function setMe(pos){
+  me=pos; road=new Map(); clearRoute();
   if(meDot) meDot.remove();
   meDot=L.circleMarker(pos,{radius:9,color:"#fff",weight:3,fillColor:"#1a73e8",fillOpacity:1}).addTo(map).bindTooltip("Lokasimu");
-  renderList(); sayNearest();
-}
-function sayNearest(){
-  $("nearinfo").hidden=!shown.length;
-  if(shown.length) $("nearinfo").textContent=`Paling dekat: ${shown[0].name}, sekitar ${km(me,shown[0].pos).toFixed(1)} km (garis lurus).`;
+  if(!shown.length) return;
+  renderList();
+  $("nearinfo").hidden=false; $("nearinfo").textContent="Menghitung jarak lewat jalan...";
+  // hanya 20 gerai terdekat (garis lurus) yang dihitung jarak jalannya
+  const kandidat=shown.slice(0,20), n=seq;
+  try{
+    const j=await osrm(`/table/v1/driving/${[pos,...kandidat.map(o=>o.pos)].map(titik).join(";")}?sources=0&annotations=distance`);
+    if(n!==seq) return;
+    kandidat.forEach((o,i)=>{ const d=j.distances[0][i+1]; if(d!=null) road.set(o,d/1000); });
+    renderList();
+  }catch(e){ if(n!==seq) return; }
+  drawRoute(shown[0]);
 }
 
 async function pickArea(name){
@@ -240,7 +268,7 @@ async function pickArea(name){
     layer=L.layerGroup().addTo(map);
     map.on("click",e=>setMe([e.latlng.lat,e.latlng.lng]));
   }
-  me=null; if(meDot) meDot.remove(); $("nearinfo").hidden=true; shown=[];
+  me=null; road=new Map(); clearRoute(); if(meDot) meDot.remove(); $("nearinfo").hidden=true; shown=[];
   if(map){ map.invalidateSize(); map.setView(AREAS[name],12); layer.clearLayers(); }
   $("list").replaceChildren(el("p","Memuat gerai..."));
   let all;
@@ -255,16 +283,18 @@ async function pickArea(name){
 
 const km=(a,b)=>map.distance(a,b)/1000;
 function renderList(){
-  if(me && map) shown.sort((a,b)=>km(me,a.pos)-km(me,b.pos));
+  const nilai=o=>road.has(o)?road.get(o):1e6+km(me,o.pos);
+  if(me && map) shown.sort((a,b)=>nilai(a)-nilai(b));
   $("list").replaceChildren(...(shown.length ? shown.map(o=>{
-    const b=el("button",o.name + (me&&map?` (${km(me,o.pos).toFixed(1)} km)`:""));
+    const jarak = !(me&&map) ? "" : road.has(o) ? ` (${road.get(o).toFixed(1)} km lewat jalan)` : ` (±${km(me,o.pos).toFixed(1)} km garis lurus)`;
+    const b=el("button",o.name+jarak);
     if(o.address) b.append(el("div",o.address,"muted"));
     b.onclick=()=>pickOutlet(o); return b;
   }) : [el("p","Belum ada gerai terdaftar di wilayah ini.")]));
 }
 
 async function pickOutlet(o){
-  if(map) map.setView(o.pos,15);
+  if(map){ if(me) drawRoute(o); else map.setView(o.pos,15); }
   const rows=await infoData;
   const get=(part,fallback)=>{
     const match=w=>rows.filter(r=>(r.wilayah||"").toLowerCase()===w && (r.bagian||"").toLowerCase()===part).map(r=>r.isi);
@@ -272,7 +302,7 @@ async function pickOutlet(o){
     return list.length?list.join("\n"):fallback;
   };
   const block=(t,x)=>{const d=el("div");d.append(el("h3",t),el("p",x,"pre"));return d};
-  const gmaps=el("a","Lihat rute di Google Maps","btn"); gmaps.href="https://www.google.com/maps/dir/?api=1&destination="+o.pos.join(","); gmaps.target="_blank"; gmaps.rel="noopener";
+  const gmaps=el("a","Lihat rute di Google Maps","btn"); gmaps.href="https://www.google.com/maps/dir/?api=1&destination="+o.pos.join(",")+(me?"&origin="+me.join(",")+"&travelmode=two-wheeler":""); gmaps.target="_blank"; gmaps.rel="noopener";
   const daftar=el("a","Daftar sekarang","btn main"); daftar.href=LINK_DAFTAR; daftar.target="_blank"; daftar.rel="noopener";
   const row=el("div","","row"); row.append(daftar,gmaps);
   $("info").replaceChildren(
