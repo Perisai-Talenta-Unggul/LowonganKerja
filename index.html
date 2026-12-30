@@ -173,6 +173,9 @@ dialog .btn,dialog button{text-align:center}
   #list button{font-size:.85rem;padding:9px 12px}
   #list button .muted{font-size:.72rem;font-weight:400;line-height:1.4;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 }
+/* tombol kontak melayang */
+.wa{position:fixed;right:calc(14px + env(safe-area-inset-right,0px));bottom:calc(14px + env(safe-area-inset-bottom,0px));z-index:1000;display:flex;align-items:center;gap:8px;padding:12px 18px;border-radius:999px;background:#1f8f4e;color:#fff;font-weight:700;font-size:.9rem;text-decoration:none;box-shadow:0 8px 22px rgba(10,50,25,.3)}
+body{padding-bottom:76px}
 </style>
 </head>
 <body>
@@ -222,11 +225,13 @@ dialog .btn,dialog button{text-align:center}
   <div class="pic">
     <p>Saat mengisi formulir, pastikan:</p>
     <p>Rekrutmen: <b>Rekrutmen Perisai</b></p>
-    <p>PIC: <b>Ibni Fikri Lumaela</b></p>
+    <p>PIC: <b id="picnama">Ibni Fikri Lumaela</b></p>
   </div>
   <a class="btn main" id="lanjut" target="_blank" rel="noopener">Saya mengerti, lanjut daftar</a>
   <button type="button" id="batal">Kembali</button>
 </dialog>
+
+<a id="wa" class="wa" target="_blank" rel="noopener" hidden><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M21 11.5a8.5 8.5 0 0 1-12.6 7.4L3 21l2.1-5.2A8.5 8.5 0 1 1 21 11.5z"/></svg><span>Hubungi kami</span></a>
 
 <footer><div class="wrap">
   <p class="judul">Klien kami</p>
@@ -256,7 +261,7 @@ const press = (box, b) => [...box.children].forEach(c => c.setAttribute("aria-pr
 function toOutlet(r){
   const [lat,lng,extra] = (r.koordinat||"").split(",").map(s=>s.trim());
   if(!lat || !lng || extra !== undefined || isNaN(+lat) || isNaN(+lng)) return null;
-  return {area:(r.wilayah||"").toLowerCase(), name:r.nama_gerai, address:r.alamat||"", pos:[+lat,+lng], active:(r.aktif||"ya").toLowerCase()!=="tidak"};
+  return {areaName:(r.wilayah||"").trim(), area:(r.wilayah||"").trim().toLowerCase(), name:r.nama_gerai, address:r.alamat||"", pos:[+lat,+lng], active:(r.aktif||"ya").toLowerCase()!=="tidak"};
 }
 
 // Satu file untuk dua tempat: di Apps Script maupun di hosting lain.
@@ -315,7 +320,7 @@ async function setMe(pos){
 }
 
 async function pickArea(name){
-  area=name; $("mapbox").hidden=false; $("info").hidden=true;
+  area=name; setKontak(); $("mapbox").hidden=false; $("info").hidden=true;
   $("mapbox").scrollIntoView({behavior:"smooth",block:"start"});
   if(!map && window.L){
     map=L.map("map");
@@ -324,7 +329,7 @@ async function pickArea(name){
     map.on("click",e=>setMe([e.latlng.lat,e.latlng.lng]));
   }
   me=null; road=new Map(); clearRoute(); if(meDot) meDot.remove(); $("nearinfo").hidden=true; shown=[];
-  if(map){ map.invalidateSize(); map.setView(AREAS[name],12); layer.clearLayers(); }
+  if(map){ map.invalidateSize(); if(AREAS[name]) map.setView(AREAS[name],12); layer.clearLayers(); }
   $("list").replaceChildren(el("p","Memuat gerai..."));
   let all;
   try { all=await geraiData; }
@@ -359,7 +364,7 @@ async function pickOutlet(o){
   const block=(t,x)=>{const d=el("div");d.append(el("h3",t),el("p",x,"pre"));return d};
   const gmaps=el("a","Lihat rute di Google Maps","btn"); gmaps.href="https://www.google.com/maps/dir/?api=1&destination="+o.pos.join(",")+(me?"&origin="+me.join(",")+"&travelmode=two-wheeler":""); gmaps.target="_blank"; gmaps.rel="noopener";
   const daftar=el("a","Daftar sekarang","btn main"); daftar.href=LINK_DAFTAR; daftar.target="_blank"; daftar.rel="noopener";
-  daftar.onclick=e=>{ e.preventDefault(); $("lanjut").href=daftar.href; $("popup").showModal(); };
+  daftar.onclick=e=>{ e.preventDefault(); $("lanjut").href=daftar.href; infoKontak("pic",o.area).then(n=>$("picnama").textContent=n||"Ibni Fikri Lumaela"); $("popup").showModal(); };
   const row=el("div","","row"); row.append(daftar,gmaps);
   $("info").replaceChildren(
     el("h2","3. "+o.name),
@@ -381,6 +386,32 @@ $("lanjut").addEventListener("click",()=>setTimeout(()=>$("popup").close(),0));
 [...$("jobs").children].forEach(b=>b.onclick=()=>{press($("jobs"),b);$("kurir").hidden=b.dataset.job!=="kurir";$("cabe").hidden=b.dataset.job!=="cabe"});
 // setelah lowongan dipilih, geser ke isinya
 [...$("jobs").children].forEach(b=>b.addEventListener("click",()=>$(b.dataset.job).scrollIntoView({behavior:"smooth",block:"start"})));
+// Nomor kontak & PIC per wilayah dari tab Info (bagian: kontak / pic).
+async function infoKontak(bagian,wil){
+  const rows=await infoData, cari=w=>rows.find(r=>(r.wilayah||"").trim().toLowerCase()===w && (r.bagian||"").trim().toLowerCase()===bagian);
+  return ((cari((wil||"").toLowerCase())||cari("semua")||{}).isi||"").trim();
+}
+let urutan=0;
+async function setKontak(){
+  const n=++urutan, cabe=!$("cabe").hidden, wil=cabe?"batam indo":area;
+  let no=(await infoKontak("kontak",wil)).replace(/\D/g,"");
+  if(n!==urutan) return;
+  if(no.startsWith("0")) no="62"+no.slice(1); else if(no.startsWith("8")) no="62"+no;
+  const pesan="Halo, saya mau tanya lowongan"+(cabe?" Batam Indo":" kurir SiCepat"+(area?" wilayah "+area:""))+".";
+  $("wa").hidden=!no;
+  if(no) $("wa").href="https://wa.me/"+no+"?text="+encodeURIComponent(pesan);
+}
+[...$("jobs").children].forEach(b=>b.addEventListener("click",()=>setKontak()));
+setKontak();
+// Wilayah baru di tab Gerai otomatis dapat tombol.
+geraiData.then(all=>{
+  const ada=new Set(Object.keys(AREAS).map(a=>a.toLowerCase()));
+  all.forEach(o=>{
+    if(!o.area||ada.has(o.area)) return;
+    ada.add(o.area);
+    const b=el("button",o.areaName); b.type="button"; b.onclick=()=>{press($("areas"),b);pickArea(o.areaName)}; $("areas").append(b);
+  });
+}).catch(()=>{});
 </script>
 </body>
 </html>
