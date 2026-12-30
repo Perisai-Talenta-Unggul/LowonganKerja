@@ -162,6 +162,17 @@ dialog .pic p{margin:0}
 dialog .btn,dialog button{text-align:center}
 #mapbox{scroll-margin-top:12px}
 #kurir,#cabe{scroll-margin-top:12px}
+/* HP: peta dan pilihan gerai terlihat sekaligus */
+.judullist{color:var(--green);font-size:.9rem}
+@media (max-width:600px){
+  #mapbox{padding:12px;gap:8px}
+  #mapbox .petunjuk{margin:0;font-size:.8rem;line-height:1.45}
+  #mapbox #near{min-height:38px;padding:7px 12px;font-size:.82rem}
+  #map{height:30vh;height:30svh;min-height:180px}
+  #list{max-height:34vh;max-height:34svh;min-height:150px;overflow-y:auto;overscroll-behavior:contain;gap:6px;padding:6px;background:var(--soft);border-radius:12px;align-content:start;grid-auto-rows:max-content}
+  #list button{font-size:.85rem;padding:9px 12px}
+  #list button .muted{font-size:.72rem;font-weight:400;line-height:1.4;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+}
 </style>
 </head>
 <body>
@@ -187,10 +198,11 @@ dialog .btn,dialog button{text-align:center}
   </section>
   <section id="mapbox" hidden>
     <h2>2. Pilih gerai terdekat</h2>
-    <p><b> Cari gerai terdekat:</b>Klik peta di lokasi rumahmu, daftar gerai diurutkan dari yang paling dekat lewat jalan dan rutenya muncul di peta. Geser atau perbesar peta kalau perlu. Untuk cek rute, pilih gerai lalu tekan "Lihat rute di Google Maps".</p>
+    <p class="petunjuk">Pilih gerai di daftar, atau ketuk lokasi rumahmu di peta untuk mencari yang terdekat.</p>
     <div class="row"><button id="near" type="button" hidden>'Klik' Sesuaikan dengan lokasi saya saat ini</button></div>
     <p class="warn" id="nearinfo" hidden></p>
     <div id="map"></div>
+    <h3 class="judullist">Pilihan gerai (geser untuk melihat semua)</h3>
     <div id="list"></div>
   </section>
   <section id="info" hidden></section>
