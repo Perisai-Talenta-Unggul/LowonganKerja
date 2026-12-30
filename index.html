@@ -160,6 +160,7 @@ dialog ul{margin:0;padding-left:18px;display:grid;gap:8px}
 dialog .pic{background:var(--warn);color:var(--warnfg);border-radius:10px;padding:12px 14px}
 dialog .pic p{margin:0}
 dialog .btn,dialog button{text-align:center}
+#mapbox{scroll-margin-top:12px}
 </style>
 </head>
 <body>
@@ -302,6 +303,7 @@ async function setMe(pos){
 
 async function pickArea(name){
   area=name; $("mapbox").hidden=false; $("info").hidden=true;
+  $("mapbox").scrollIntoView({behavior:"smooth",block:"start"});
   if(!map && window.L){
     map=L.map("map");
     L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"&copy; OpenStreetMap"}).addTo(map);
