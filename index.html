@@ -161,6 +161,7 @@ dialog .pic{background:var(--warn);color:var(--warnfg);border-radius:10px;paddin
 dialog .pic p{margin:0}
 dialog .btn,dialog button{text-align:center}
 #mapbox{scroll-margin-top:12px}
+#kurir,#cabe{scroll-margin-top:12px}
 </style>
 </head>
 <body>
@@ -366,6 +367,8 @@ $("near").onclick=()=>navigator.geolocation.getCurrentPosition(
 $("batal").onclick=()=>$("popup").close();
 $("lanjut").addEventListener("click",()=>setTimeout(()=>$("popup").close(),0));
 [...$("jobs").children].forEach(b=>b.onclick=()=>{press($("jobs"),b);$("kurir").hidden=b.dataset.job!=="kurir";$("cabe").hidden=b.dataset.job!=="cabe"});
+// setelah lowongan dipilih, geser ke isinya
+[...$("jobs").children].forEach(b=>b.addEventListener("click",()=>$(b.dataset.job).scrollIntoView({behavior:"smooth",block:"start"})));
 </script>
 </body>
 </html>
